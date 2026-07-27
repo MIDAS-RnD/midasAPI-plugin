@@ -2761,14 +2761,14 @@ def compute_max_ur_vectorized(
     r2 = -fx/(A*fy) 
 
     web_0_limit = np.maximum(42*eps,(84*eps/(1+r1)))
-    web_1_limit = np.where(r1>0,np.maximum((105*eps/(1+1.5*r1)),42*eps),np.maximum((105*eps/(1+r1)),42*eps))
+    web_1_limit = np.where(r1>0,np.maximum((105*eps/(1+1.5*r1)),42*eps),(105*eps/(1+r1)))  #check changes for merging in main branch
     web_2_limit = np.maximum(42*eps,(126*eps/(1+2*r2)))
     web_cls_Gen = np.where(web_ratio<=web_0_limit,0,np.where(web_ratio<=web_1_limit,1,np.where(web_ratio<=web_2_limit,2,3)))
 
     flange_ratio = (fw - wt) / (2.0 * ft)
     flange_cls = np.select([flange_ratio <= 8.4*eps, flange_ratio <= 9.4*eps, flange_ratio <= 13.6*eps], [0, 1, 2], default=3) #changed from 10.5 to 13.6 as per table 2 row 1 - welded section
     
-    web_cls = np.select([btype_force == 0,btype_force == 1,btype_force == 2],[web_cls_PC,web_cls_PB,web_cls_Gen],default=web_cls_Gen)
+    web_cls = np.select([btype_force == 0,btype_force == 1,btype_force == 2],[web_cls_PC,web_cls_PB,web_cls_Gen],default=web_cls_Gen)  #
 
     overall_cls = np.maximum(flange_cls, web_cls)  #(i.e. worse classification is on priority)
     ## PROPERTY CALCULATION (NEED TO ADD I_YY)
@@ -2795,7 +2795,7 @@ def compute_max_ur_vectorized(
 
     ## CALCULATION ACC. TO SECTION 6 DESIGN OF TENSION MEMBERS (note the whole of fx is taken as input, ONLY TENSION IS USED , COMPRESSION IS MADE 0)
     # Design strength calculated as per 6.2  Design Strength Due to Yielding of Gross Section. Note: rupture and block shear are not used
-    Td = A*fy/GAMMA_M0
+    Td = A*fy/gamma_m0
     fx_tension = np.where(fx>0,fx,0)
     UR_Tension = fx_tension/Td  
     
@@ -3028,7 +3028,7 @@ def compute_max_ur_vectorized(
 #         # function interpolate — but we need EXACT WD at each position.
 #         # Solution: call compute_max_ur_vectorized but override wd directly.
 #         # We do this by computing position-by-position and taking max.
-#         for pos_idx in range(5):  #umm...why?
+#         for pos_idx in range(5):  #umm...why? # DO NOT USE IN PROD
 #             wd_p   = float(wd_at_pos[pos_idx])
 #             fx_p   = fx_all[:, pos_idx]          # (n_cases,)
 #             fz_p   = fz_all[:, pos_idx]
@@ -4243,9 +4243,9 @@ with st.sidebar:
     L_major = st.number_input("Unbraced Length about the Major Axis L(y) mm", 0, 9999999, 6700, key="L_major")
     L_minor = st.number_input("Unbraced Length about the Minor Axis L(z) mm", 0, 9999999, 6700, key="L_minor")
     L_Lateral = st.number_input("Unbraced Length for Lateral (Le) mm", 0, 9999999, 6700, key="L_Lateral")
-    Cm_major = st.number_input("Equivalent Moment Correction Factor (Cmy)", 0.0, 1.0, 0.9, key="Cmy")
-    Cm_minor = st.number_input("Equivalent Moment Correction Factor (Cmz)", 0.0, 1.0, 0.9, key="Cmz")
-    Cm_lt = st.number_input("Equivalent Moment Correction Factor (Cm_lt)", 0.0, 1.0, 0.9, key="Cm_lt")
+    Cm_major = st.number_input("Equivalent Moment Correction Factor (Cmy)", 0.0, 10.00, 0.9, key="Cmy")
+    Cm_minor = st.number_input("Equivalent Moment Correction Factor (Cmz)", 0.0, 10.00, 0.9, key="Cmz")
+    Cm_lt = st.number_input("Equivalent Moment Correction Factor (Cm_lt)", 0.0, 10.00, 1.0, key="Cm_lt")
     
     options_sec = ["Plastic", "Compact", "Semi-compact"]
     Preffered_section_select = st.selectbox("Prefered Section type", options_sec, index=2, placeholder="Semi-compact", key="Preffered section")
@@ -4328,8 +4328,8 @@ def add_group_selection(entity_idx: int, group_idx: int, mapi_from_st: str):
 st.subheader("Define PEB UNITS", anchor=False)
 # Render dynamic form
 for e_idx, entity in enumerate(st.session_state.entities):
-    with st.expander(f"📦 PEB UNIT {e_idx + 1} — {len(entity)} Splice Groups", expanded=True):
-        st.button("🗑️ Delete this PEB UNIT", key=f"rm_ent_{e_idx}_{st.session_state['app_key_counter']}", on_click=remove_entity, args=(e_idx,))
+    with st.expander(f"PEB UNIT {e_idx + 1} — {len(entity)} Splice Groups", expanded=True):
+        st.button("Delete this PEB UNIT", key=f"rm_ent_{e_idx}_{st.session_state['app_key_counter']}", on_click=remove_entity, args=(e_idx,))
         
         for g_idx, group in enumerate(entity):
             c1, c2, c3 = st.columns([7, 1, 1])
@@ -4370,6 +4370,7 @@ if st.button("Run Optimization", type="primary", width='stretch'):
     sleep(0.1)
     status_box.info("Optimization has STARTED. This may take 30–90 seconds. Please wait…") 
     sleep(0.1)
+
     # Basic validation
     if not entities or all(len(g) == 0 for e in entities for g in e):
         st.error("Please define at least one entity with at least one splice group containing element IDs.")
@@ -4385,7 +4386,6 @@ if st.button("Run Optimization", type="primary", width='stretch'):
     if not unique_elems:
         st.error("No valid element IDs found.")
         st.stop()
-    
     
      #changing units to N and mm #here
     unit_data_cache = MidasAPI("GET", "/db/UNIT", {}) #storing old ones
@@ -4413,7 +4413,7 @@ if st.button("Run Optimization", type="primary", width='stretch'):
                 MAPI_KEY(st.session_state["MAPI"])
                 Node.sync()
                 Element.sync()
-            
+            Model.analyse()
             # Build member_lengths_m
             member_lengths_m = {}
             for eid in unique_elems:
@@ -4522,7 +4522,7 @@ if st.session_state.get("optimization_result"):
             ur_rows.append({
                 "Entity": grp.get("entity_index", "-"),
                 "Group": grp.get("group_index", "-"),
-                "Utility Ratio (%)": round(grp.get("ur", 0), 2),
+                "Utility Ratio": round(grp.get("ur", 0)/100, 2),
                 "Governing Combination": grp.get("gov_comb", "-")
             })
         if ur_rows:
